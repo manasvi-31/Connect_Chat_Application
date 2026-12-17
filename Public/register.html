@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Account - Connect</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-heading">
+      <div class="welcome-title brand-inline">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          </svg>
+        </span>
+        <span class="brand-wordmark">Con<span>nect</span></span>
+      </div>
+      <p>Fast, private real-time messaging</p>
+    </div>
+
+    <h2>Create Account</h2>
+    <p class="auth-description">Register with your mobile number to get started</p>
+
+    <form id="registerForm">
+      <label for="nameInput">Full Name</label>
+      <input
+        type="text"
+        id="nameInput"
+        placeholder="e.g., Rani Kumari"
+        maxlength="40"
+        required
+      />
+
+      <label for="phoneInput">Mobile Number</label>
+      <input
+        type="tel"
+        id="phoneInput"
+        placeholder="e.g., 9876543210 or +91 98765 43210"
+        autocomplete="tel"
+        required
+      />
+
+      <label for="passwordInput">Password</label>
+      <input
+        type="password"
+        id="passwordInput"
+        placeholder="Create a password (min 6 characters)"
+        minlength="6"
+        autocomplete="new-password"
+        required
+      />
+
+      <button type="submit" id="registerButton">Create Account</button>
+    </form>
+
+    <p id="authMessage"></p>
+
+    <p class="switch-auth">
+      Already have an account? <a href="/login">Sign in</a>
+    </p>
+  </div>
+
+  <script>
+    const registerForm = document.getElementById("registerForm");
+    const nameInput = document.getElementById("nameInput");
+    const phoneInput = document.getElementById("phoneInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const registerButton = document.getElementById("registerButton");
+    const authMessage = document.getElementById("authMessage");
+
+    function getOrCreateDeviceId() {
+      let id = localStorage.getItem("connect_device_id");
+      if (!id) {
+        id = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem("connect_device_id", id);
+      }
+      return id;
+    }
+
+    registerForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authMessage.textContent = "";
+      authMessage.classList.remove("success-text");
+
+      registerButton.disabled = true;
+      registerButton.textContent = "Creating account...";
+
+      try {
+        const deviceId = getOrCreateDeviceId();
+        const response = await fetch("/api/auth/register", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: nameInput.value.trim(),
+            phone: phoneInput.value.trim(),
+            password: passwordInput.value,
+            deviceId
+          })
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Registration failed.");
+        }
+
+        if (result.deviceId) {
+          localStorage.setItem("connect_device_id", result.deviceId);
+        }
+
+        authMessage.classList.add("success-text");
+        authMessage.textContent = "Account created! Redirecting...";
+        window.location.href = "/";
+      } catch (error) {
+        authMessage.textContent = error.message;
+      } finally {
+        registerButton.disabled = false;
+        registerButton.textContent = "Create Account";
+      }
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Connect - Real-Time Chat</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="chat-app">
+    <!-- LEFT SIDEBAR -->
+    <aside class="sidebar">
+      <div class="sidebar-header">
+        <div class="sidebar-profile" id="sidebarProfileCard" title="Click to edit profile">
+          <div class="avatar avatar-orange" id="currentUserAvatar">C</div>
+          <div>
+            <h2 id="currentUserName">Loading...</h2>
+            <span class="user-status" id="currentUserBio">
+              <span class="online-dot"></span> Online
+            </span>
+          </div>
+        </div>
+        <div class="sidebar-actions">
+          <button type="button" id="openCreateGroupBtn" class="header-action-btn" title="Create Group Chat">
+            + Group
+          </button>
+          <button type="button" id="soundToggleButton" class="header-action-btn" title="Toggle Notification Sound">
+            🔔 Sound On
+          </button>
+          <button type="button" id="logoutButton" class="logout-btn" title="Log out">
+            Logout
+          </button>
+        </div>
+      </div>
+
+      <div class="search-box">
+        <input
+          type="text"
+          id="searchInput"
+          placeholder="Search contacts or groups..."
+          autocomplete="off"
+        />
+      </div>
+
+      <div class="contact-list" id="contactList"></div>
+    </aside>
+
+    <!-- RIGHT CHAT WINDOW -->
+    <main class="chat-window">
+      <header class="chat-header">
+        <div class="chat-user-info">
+          <div class="avatar avatar-purple" id="chatAvatar">C</div>
+          <div>
+            <h2 id="chatName">Select a contact or group</h2>
+            <p id="chatStatus">Select a chat to start messaging</p>
+          </div>
+        </div>
+        <div class="chat-header-actions">
+          <button
+            type="button"
+            id="voiceCallButton"
+            class="header-action-btn hidden"
+            title="Start Voice Call"
+          >
+            📞 Call
+          </button>
+          <button
+            type="button"
+            id="videoCallButton"
+            class="header-action-btn hidden"
+            title="Start Video Call"
+          >
+            📹 Video
+          </button>
+          <button
+            type="button"
+            id="groupInfoButton"
+            class="header-action-btn hidden"
+            title="Group Members & Info"
+          >
+            👥 Members
+          </button>
+          <button
+            type="button"
+            id="inChatSearchToggle"
+            class="header-action-btn hidden"
+            title="Search in conversation"
+          >
+            🔍 Search
+          </button>
+          <button
+            type="button"
+            id="clearChatButton"
+            class="header-action-btn danger-action-btn hidden"
+            title="Clear chat history for you"
+          >
+            🧹 Clear
+          </button>
+        </div>
+      </header>
+
+      <!-- IN-CHAT SEARCH BAR -->
+      <div id="inChatSearchBar" class="in-chat-search-bar hidden">
+        <input
+          type="text"
+          id="inChatSearchInput"
+          placeholder="Find text in this conversation..."
+          autocomplete="off"
+        />
+        <span id="searchMatchCounter" class="search-match-counter">0 of 0</span>
+        <button type="button" id="prevSearchMatchBtn" class="search-nav-btn" title="Previous match">▲</button>
+        <button type="button" id="nextSearchMatchBtn" class="search-nav-btn" title="Next match">▼</button>
+        <button type="button" id="closeInChatSearchBtn" class="search-nav-btn" title="Close search">✕</button>
+      </div>
+
+      <section class="messages" id="messages"></section>
+
+      <!-- SELECTIVE GROUP AUDIENCE BAR (SHOWN IN GROUP CHATS) -->
+      <div id="audienceBar" class="audience-bar hidden">
+        <div class="audience-bar-left">
+          <button
+            type="button"
+            id="audienceToggleBtn"
+            class="audience-pill-btn"
+            title="Choose which group members can see this message"
+          >
+            👁 Visible to: Everyone
+          </button>
+          <label class="audience-keep-label" title="Keep selected members active after sending">
+            <input type="checkbox" id="audienceKeepSelected" />
+            <span>Keep selection</span>
+          </label>
+        </div>
+        <button
+          type="button"
+          id="audienceResetBtn"
+          class="audience-reset-btn hidden"
+          title="Reset visibility to all group members"
+        >
+          Reset to Everyone
+        </button>
+      </div>
+
+      <!-- REPLY / EDIT CONTEXT BAR -->
+      <div id="composeContextBar" class="compose-context-bar hidden">
+        <div class="compose-context-details">
+          <span id="composeContextLabel" class="compose-context-label"></span>
+          <p id="composeContextText" class="compose-context-text"></p>
+        </div>
+        <button type="button" id="cancelContextButton" class="cancel-context-btn" title="Cancel">✕</button>
+      </div>
+
+      <!-- PENDING ATTACHMENT PREVIEW BAR -->
+      <div id="attachmentPreviewBar" class="attachment-preview-bar hidden">
+        <div id="attachmentPreviewContent" class="attachment-preview-content"></div>
+        <button type="button" id="removeAttachmentButton" class="cancel-context-btn" title="Remove attachment">✕</button>
+      </div>
+
+      <!-- VOICE NOTE RECORDING BAR -->
+      <div id="audioRecordingBar" class="audio-recording-bar hidden">
+        <div class="recording-status-left">
+          <span class="recording-pulse-dot"></span>
+          <span class="recording-label">Recording voice note...</span>
+          <strong id="recordingTimerText">00:00</strong>
+        </div>
+        <div class="recording-actions-right">
+          <button type="button" id="cancelRecordingBtn" class="header-action-btn danger-action-btn">
+            ✕ Cancel
+          </button>
+          <button type="button" id="sendRecordingBtn" class="primary-modal-btn">
+            Send Voice ➤
+          </button>
+        </div>
+      </div>
+
+      <!-- EMOJI PICKER POPOVER -->
+      <div id="emojiPicker" class="emoji-picker hidden"></div>
+
+      <form class="message-input-area" id="messageForm">
+        <input
+          type="file"
+          id="fileInput"
+          class="hidden"
+          accept="image/*,audio/*,.pdf,.doc,.docx,.xls,.xlsx,.txt,.csv,.zip"
+        />
+        <button
+          type="button"
+          id="attachFileButton"
+          class="emoji-toggle-btn"
+          title="Attach image or file (max 5 MB)"
+          disabled
+        >
+          📎
+        </button>
+        <button
+          type="button"
+          id="recordAudioButton"
+          class="emoji-toggle-btn"
+          title="Record voice message"
+          disabled
+        >
+          🎤
+        </button>
+        <button
+          type="button"
+          id="emojiToggleButton"
+          class="emoji-toggle-btn"
+          title="Insert emoji"
+          disabled
+        >
+          😊
+        </button>
+        <input
+          type="text"
+          id="messageInput"
+          placeholder="Type a message..."
+          autocomplete="off"
+          disabled
+        />
+        <button type="submit" id="sendButton" disabled>Send ➤</button>
+      </form>
+    </main>
+  </div>
+
+  <!-- INCOMING CALL MODAL -->
+  <div id="incomingCallModal" class="modal-overlay hidden">
+    <div class="modal-card call-incoming-card">
+      <div class="incoming-call-body">
+        <div class="avatar avatar-lg avatar-orange call-ring-pulse" id="incomingCallerAvatar">C</div>
+        <h3 id="incomingCallerName">Caller</h3>
+        <p id="incomingCallTypeLabel" class="incoming-call-subtitle">Incoming Voice Call...</p>
+        <div class="incoming-call-buttons">
+          <button type="button" id="declineCallBtn" class="call-circle-btn call-decline-btn" title="Decline">
+            ✕ Decline
+          </button>
+          <button type="button" id="acceptCallBtn" class="call-circle-btn call-accept-btn" title="Accept">
+            📞 Accept
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ACTIVE VOICE / VIDEO CALL MODAL -->
+  <div id="activeCallModal" class="modal-overlay hidden">
+    <div class="active-call-card" id="activeCallCard">
+      <div class="active-call-stage">
+        <video id="remoteVideo" autoplay playsinline></video>
+        <video id="localVideo" autoplay muted playsinline class="local-video-pip hidden"></video>
+
+        <div id="voiceCallOverlayInfo" class="voice-call-overlay-info">
+          <div class="avatar avatar-lg avatar-orange" id="activeCallPeerAvatar">C</div>
+          <h3 id="activeCallPeerName">Peer</h3>
+          <p id="activeCallStatusText">Calling...</p>
+        </div>
+      </div>
+
+      <div class="active-call-controls">
+        <button type="button" id="toggleMicBtn" class="call-control-btn" title="Mute / Unmute Microphone">
+          🎤 Mute
+        </button>
+        <button type="button" id="toggleCameraBtn" class="call-control-btn hidden" title="Turn Camera On / Off">
+          📹 Camera Off
+        </button>
+        <button type="button" id="endCallBtn" class="call-control-btn call-end-btn" title="End Call">
+          📵 End Call
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SELECTIVE GROUP AUDIENCE MODAL -->
+  <div id="audienceModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Select Message Recipients</h3>
+        <button type="button" id="closeAudienceModal" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="audience-modal-hint">
+          Only selected members (plus you) will see this message in the group. Other members will not see it.
+        </p>
+        <div class="audience-quick-actions">
+          <button type="button" id="audienceSelectAllBtn" class="header-action-btn">
+            Select All (Everyone)
+          </button>
+          <button type="button" id="audienceClearBtn" class="header-action-btn">
+            Unselect All
+          </button>
+        </div>
+        <div id="audienceMemberChecklist" class="member-checklist"></div>
+        <p id="audienceSelectionSummary" class="audience-selection-summary"></p>
+        <div class="modal-footer">
+          <button type="button" id="cancelAudienceBtn" class="header-action-btn">Cancel</button>
+          <button type="button" id="applyAudienceBtn" class="primary-modal-btn">Apply Selection</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- USER PROFILE & TRUSTED DEVICES MODAL -->
+  <div id="profileModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Customize Your Profile</h3>
+        <button type="button" id="closeProfileModal" class="modal-close-btn">✕</button>
+      </div>
+      <form id="profileForm" class="modal-body">
+        <div class="profile-preview-banner">
+          <div class="avatar avatar-lg avatar-orange" id="profileAvatarPreview">C</div>
+          <div>
+            <p class="profile-preview-label">Avatar Color</p>
+            <div class="color-swatch-row" id="avatarColorSwatches">
+              <button type="button" class="color-swatch-btn avatar-orange" data-color="orange" title="Warm Orange"></button>
+              <button type="button" class="color-swatch-btn avatar-purple" data-color="purple" title="Plum"></button>
+              <button type="button" class="color-swatch-btn avatar-pink" data-color="pink" title="Coral"></button>
+              <button type="button" class="color-swatch-btn avatar-blue" data-color="blue" title="Slate Blue"></button>
+              <button type="button" class="color-swatch-btn avatar-green" data-color="green" title="Sage Green"></button>
+            </div>
+          </div>
+        </div>
+
+        <label class="modal-label" for="profileNameInput">Display Name</label>
+        <input type="text" id="profileNameInput" class="modal-input" maxlength="40" required />
+
+        <label class="modal-label" for="profileBioInput">Status / Bio</label>
+        <input
+          type="text"
+          id="profileBioInput"
+          class="modal-input"
+          maxlength="100"
+          placeholder="e.g., Available, Building Connect, At work..."
+        />
+
+        <p class="profile-email-note">
+          Registered mobile: <strong id="profilePhoneDisplay"></strong>
+        </p>
+
+        <div class="password-change-box">
+          <p class="password-box-title">Trusted Devices (OTP Verified)</p>
+          <div id="trustedDevicesList" class="trusted-devices-list"></div>
+        </div>
+
+        <div class="password-change-box">
+          <p class="password-box-title">Change Password (Optional)</p>
+          <input
+            type="password"
+            id="currentPasswordInput"
+            class="modal-input"
+            placeholder="Current password"
+          />
+          <input
+            type="password"
+            id="newPasswordInput"
+            class="modal-input"
+            placeholder="New password (min 6 characters)"
+          />
+        </div>
+
+        <p id="profileModalMessage" class="modal-error-text"></p>
+
+        <div class="modal-footer">
+          <button type="button" id="cancelProfileBtn" class="header-action-btn">Cancel</button>
+          <button type="submit" id="saveProfileBtn" class="primary-modal-btn">Save Changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- CREATE GROUP MODAL -->
+  <div id="createGroupModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3>Create Group Chat</h3>
+        <button type="button" id="closeCreateGroupModal" class="modal-close-btn">✕</button>
+      </div>
+      <form id="createGroupForm" class="modal-body">
+        <label class="modal-label" for="groupNameInput">Group Name</label>
+        <input
+          type="text"
+          id="groupNameInput"
+          class="modal-input"
+          placeholder="e.g., Project Team, Family..."
+          maxlength="60"
+          required
+        />
+        <label class="modal-label">Select Members (at least 2)</label>
+        <div id="groupMemberChecklist" class="member-checklist"></div>
+        <p id="createGroupError" class="modal-error-text"></p>
+        <div class="modal-footer">
+          <button type="button" id="cancelCreateGroupBtn" class="header-action-btn">Cancel</button>
+          <button type="submit" class="primary-modal-btn">Create Group</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- GROUP INFO & MEMBERS MODAL -->
+  <div id="groupInfoModal" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="groupInfoTitle">Group Members</h3>
+        <button type="button" id="closeGroupInfoModal" class="modal-close-btn">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="groupMembersList" class="group-members-list"></div>
+        <div id="groupAddMembersSection" class="group-add-section hidden">
+          <label class="modal-label">Add Member</label>
+          <div class="add-member-row">
+            <select id="addMemberSelect" class="modal-input"></select>
+            <button type="button" id="addMemberConfirmBtn" class="primary-modal-btn">Add</button>
+          </div>
+        </div>
+        <div class="modal-footer space-between">
+          <button type="button" id="leaveGroupButton" class="header-action-btn danger-action-btn">
+            Leave Group
+          </button>
+          <button type="button" id="doneGroupInfoBtn" class="primary-modal-btn">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- IMAGE LIGHTBOX MODAL -->
+  <div id="imageLightboxModal" class="modal-overlay hidden">
+    <div class="lightbox-content">
+      <button type="button" id="closeLightboxBtn" class="lightbox-close-btn">✕</button>
+      <img id="lightboxImage" src="" alt="Preview" />
+      <div class="lightbox-footer">
+        <span id="lightboxFileName"></span>
+        <a id="lightboxDownloadLink" href="#" download class="primary-modal-btn">Download</a>
+      </div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>

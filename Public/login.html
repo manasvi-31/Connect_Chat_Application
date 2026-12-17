@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sign In - Connect</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body class="auth-body">
+  <div class="auth-card">
+    <div class="auth-heading">
+      <div class="welcome-title brand-inline">
+        <span class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+          </svg>
+        </span>
+        <span class="brand-wordmark">Con<span>nect</span></span>
+      </div>
+      <p>Fast, private real-time messaging</p>
+    </div>
+
+    <!-- STEP 1: MOBILE NUMBER + PASSWORD -->
+    <div id="credentialsStep">
+      <h2>Welcome Back</h2>
+      <p class="auth-description">Sign in using your registered mobile number</p>
+
+      <form id="loginForm">
+        <label for="phoneInput">Mobile Number</label>
+        <input
+          type="tel"
+          id="phoneInput"
+          placeholder="e.g., 9876543210 or +91 98765 43210"
+          autocomplete="tel"
+          required
+        />
+
+        <label for="passwordInput">Password</label>
+        <input
+          type="password"
+          id="passwordInput"
+          placeholder="Enter your password"
+          autocomplete="current-password"
+          required
+        />
+
+        <button type="submit" id="loginButton">Sign In</button>
+      </form>
+
+      <p class="switch-auth">
+        Don't have an account? <a href="/register">Create one</a>
+      </p>
+    </div>
+
+    <!-- STEP 2: NEW DEVICE 6-DIGIT OTP VERIFICATION -->
+    <div id="otpStep" class="hidden">
+      <h2>New Device Verification</h2>
+      <p class="auth-description" id="otpSubtitle">
+        Enter the 6-digit OTP sent to your mobile number
+      </p>
+
+      <div id="devOtpBanner" class="dev-otp-banner hidden">
+        <span>Local Dev OTP: <strong id="devOtpCode"></strong></span>
+        <button type="button" id="fillDevOtpBtn" class="dev-otp-fill-btn">Auto-fill</button>
+      </div>
+
+      <form id="otpForm">
+        <label for="otpInput">6-Digit OTP</label>
+        <input
+          type="text"
+          id="otpInput"
+          class="otp-code-input"
+          inputmode="numeric"
+          pattern="[0-9]{6}"
+          maxlength="6"
+          placeholder="• • • • • •"
+          autocomplete="one-time-code"
+          required
+        />
+
+        <label class="trust-device-row">
+          <input type="checkbox" id="trustDeviceCheckbox" checked />
+          <span>Trust this device for future logins</span>
+        </label>
+
+        <button type="submit" id="verifyOtpButton">Verify &amp; Login</button>
+      </form>
+
+      <div class="otp-secondary-actions">
+        <button type="button" id="resendOtpButton" class="otp-link-btn">Resend OTP</button>
+        <button type="button" id="backToLoginButton" class="otp-link-btn">← Change Number</button>
+      </div>
+    </div>
+
+    <p id="authMessage"></p>
+  </div>
+
+  <script>
+    const credentialsStep = document.getElementById("credentialsStep");
+    const loginForm = document.getElementById("loginForm");
+    const phoneInput = document.getElementById("phoneInput");
+    const passwordInput = document.getElementById("passwordInput");
+    const loginButton = document.getElementById("loginButton");
+
+    const otpStep = document.getElementById("otpStep");
+    const otpSubtitle = document.getElementById("otpSubtitle");
+    const devOtpBanner = document.getElementById("devOtpBanner");
+    const devOtpCode = document.getElementById("devOtpCode");
+    const fillDevOtpBtn = document.getElementById("fillDevOtpBtn");
+    const otpForm = document.getElementById("otpForm");
+    const otpInput = document.getElementById("otpInput");
+    const trustDeviceCheckbox = document.getElementById("trustDeviceCheckbox");
+    const verifyOtpButton = document.getElementById("verifyOtpButton");
+    const resendOtpButton = document.getElementById("resendOtpButton");
+    const backToLoginButton = document.getElementById("backToLoginButton");
+    const authMessage = document.getElementById("authMessage");
+
+    let activeTempToken = null;
+    let pendingDeviceId = null;
+    let resendCountdownInterval = null;
+
+    function getOrCreateDeviceId() {
+      let id = localStorage.getItem("connect_device_id");
+      if (!id) {
+        id = (window.crypto && crypto.randomUUID)
+          ? crypto.randomUUID()
+          : `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+        localStorage.setItem("connect_device_id", id);
+      }
+      return id;
+    }
+
+    function showDevOtpIfPresent(devOtp) {
+      if (devOtp) {
+        devOtpCode.textContent = devOtp;
+        devOtpBanner.classList.remove("hidden");
+      } else {
+        devOtpBanner.classList.add("hidden");
+      }
+    }
+
+    function startResendCooldown(seconds = 30) {
+      if (resendCountdownInterval) clearInterval(resendCountdownInterval);
+      let remaining = seconds;
+      resendOtpButton.disabled = true;
+      resendOtpButton.textContent = `Resend OTP (${remaining}s)`;
+
+      resendCountdownInterval = setInterval(() => {
+        remaining -= 1;
+        if (remaining <= 0) {
+          clearInterval(resendCountdownInterval);
+          resendCountdownInterval = null;
+          resendOtpButton.disabled = false;
+          resendOtpButton.textContent = "Resend OTP";
+        } else {
+          resendOtpButton.textContent = `Resend OTP (${remaining}s)`;
+        }
+      }, 1000);
+    }
+
+    fillDevOtpBtn.addEventListener("click", () => {
+      otpInput.value = devOtpCode.textContent.trim();
+      otpInput.focus();
+    });
+
+    otpInput.addEventListener("input", () => {
+      otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
+    });
+
+    // Step 1: Mobile + Password Sign In
+    loginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authMessage.textContent = "";
+      authMessage.classList.remove("success-text");
+
+      loginButton.disabled = true;
+      loginButton.textContent = "Signing in...";
+
+      try {
+        const deviceId = getOrCreateDeviceId();
+        const response = await fetch("/api/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            phone: phoneInput.value.trim(),
+            password: passwordInput.value,
+            deviceId
+          })
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Login failed.");
+        }
+
+        if (result.requiresOtp) {
+          activeTempToken = result.tempToken;
+          pendingDeviceId = result.deviceId || deviceId;
+          otpSubtitle.textContent = `New device detected. Enter the 6-digit OTP sent to ${result.maskedPhone}.`;
+          showDevOtpIfPresent(result.devOtp);
+
+          credentialsStep.classList.add("hidden");
+          otpStep.classList.remove("hidden");
+          otpInput.value = "";
+          otpInput.focus();
+          startResendCooldown(30);
+          return;
+        }
+
+        if (result.deviceId) {
+          localStorage.setItem("connect_device_id", result.deviceId);
+        }
+
+        window.location.href = "/";
+      } catch (error) {
+        authMessage.textContent = error.message;
+      } finally {
+        loginButton.disabled = false;
+        loginButton.textContent = "Sign In";
+      }
+    });
+
+    // Step 2: Verify 6-Digit New-Device OTP
+    otpForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      authMessage.textContent = "";
+      authMessage.classList.remove("success-text");
+
+      const code = otpInput.value.trim();
+      if (code.length !== 6) {
+        authMessage.textContent = "Please enter the 6-digit verification code.";
+        return;
+      }
+
+      verifyOtpButton.disabled = true;
+      verifyOtpButton.textContent = "Verifying...";
+
+      try {
+        const response = await fetch("/api/auth/verify-device-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            tempToken: activeTempToken,
+            otp: code,
+            trustDevice: trustDeviceCheckbox.checked
+          })
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "OTP verification failed.");
+        }
+
+        if (trustDeviceCheckbox.checked && (result.deviceId || pendingDeviceId)) {
+          localStorage.setItem("connect_device_id", result.deviceId || pendingDeviceId);
+        }
+
+        authMessage.classList.add("success-text");
+        authMessage.textContent = "Device verified! Opening Connect...";
+        window.location.href = "/";
+      } catch (error) {
+        authMessage.textContent = error.message;
+      } finally {
+        verifyOtpButton.disabled = false;
+        verifyOtpButton.textContent = "Verify & Login";
+      }
+    });
+
+    // Resend OTP
+    resendOtpButton.addEventListener("click", async () => {
+      if (!activeTempToken) return;
+      authMessage.textContent = "";
+      authMessage.classList.remove("success-text");
+
+      try {
+        resendOtpButton.disabled = true;
+        const response = await fetch("/api/auth/resend-device-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tempToken: activeTempToken })
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Unable to resend OTP.");
+        }
+
+        showDevOtpIfPresent(result.devOtp);
+        authMessage.classList.add("success-text");
+        authMessage.textContent = result.message || "A new OTP has been sent.";
+        startResendCooldown(30);
+      } catch (error) {
+        authMessage.textContent = error.message;
+        resendOtpButton.disabled = false;
+      }
+    });
+
+    // Back to Mobile + Password screen
+    backToLoginButton.addEventListener("click", () => {
+      if (resendCountdownInterval) clearInterval(resendCountdownInterval);
+      activeTempToken = null;
+      pendingDeviceId = null;
+      authMessage.textContent = "";
+      authMessage.classList.remove("success-text");
+      otpStep.classList.add("hidden");
+      credentialsStep.classList.remove("hidden");
+      phoneInput.focus();
+    });
+  </script>
+</body>
+</html>
